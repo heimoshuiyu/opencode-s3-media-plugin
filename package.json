@@ -1,0 +1,24 @@
+{
+  "name": "opencode-s3-media-plugin",
+  "version": "1.0.0",
+  "description": "OpenCode V2 plugin: rewrite outbound LLM request images from inline base64 to content-addressed object-storage URLs (S3/COS/R2/MinIO, SigV4)",
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/plugin.ts"
+  },
+  "files": [
+    "src"
+  ],
+  "dependencies": {
+    "effect": "beta"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@tsconfig/bun": "latest",
+    "@types/bun": "latest",
+    "typescript": "latest"
+  }
+}
