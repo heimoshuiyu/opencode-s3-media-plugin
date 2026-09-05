@@ -71,6 +71,7 @@ Register in `~/.config/opencode/opencode.json`:
 | `prefix` | — | `opencode-media` | Object key prefix. |
 | `providers` | — | all | Provider-ID allowlist. Default applies to every native provider; unknown wire shapes still pass through untouched. Verify per provider that its upstream actually fetches image URLs before relying on vision. |
 | `dryRun` | — | `false` | Log what would be rewritten, change nothing. |
+| `logBody` | — | `false` | Pretty-print every JSON request body to the log after rewriting, with strings longer than 200 chars (base64, data URLs, long prose) truncated to a 160-char head. Note: logs conversation content into `opencode.log`. |
 | `minBytes` | — | `0` | Skip images smaller than this many decoded bytes. |
 
 ## Observing
@@ -78,6 +79,31 @@ Register in `~/.config/opencode/opencode.json`:
 ```sh
 grep "s3-media" ~/.local/share/opencode/log/opencode.log | tail
 # s3-media ses_xxx: 3/3 images, 14.20 MiB of base64
+```
+
+With `"logBody": true` each request also gets its effective body pretty-printed
+(long strings elided, rewritten URLs kept whole):
+
+```
+s3-media ses_xxx: request body
+{
+  "model": "claude-sonnet-4-5",
+  "messages": [
+    {
+      "role": "user",
+      "content": [
+        { "type": "text", "text": "what is in this image?" },
+        {
+          "type": "image",
+          "source": {
+            "type": "url",
+            "url": "https://bucket.cos.ap-guangzhou.myqcloud.com/opencode-media/9f2c….png"
+          }
+        }
+      ]
+    }
+  ]
+}
 ```
 
 ## Known trade-offs

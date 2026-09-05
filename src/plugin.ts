@@ -74,6 +74,8 @@ interface Options {
   minBytes?: number
   /** ACL header name; "" disables. Inferred from the endpoint host: x-cos-acl for *.myqcloud.com, otherwise x-amz-acl. */
   aclHeader?: string
+  /** Log a human-readable copy of every JSON request body: pretty-printed, long strings (base64, data URLs, long prose) truncated. */
+  logBody?: boolean
 }
 
 const configure = (options: Options) => {
@@ -94,7 +96,30 @@ const configure = (options: Options) => {
     dryRun: options.dryRun === true,
     minBytes: typeof options.minBytes === "number" ? options.minBytes : 0,
     aclHeader: typeof options.aclHeader === "string" ? options.aclHeader : inferredAcl,
+    logBody: options.logBody === true,
   }
+}
+
+// Human-readable body logging (logBody): long strings — base64 payloads,
+// data URLs, long prose — collapse to a head + elided count so one image
+// cannot flood the log. The 200-char threshold keeps rewritten object URLs
+// (~110 chars) fully visible; the total render is capped at 64 KiB.
+const STRING_HEAD = 160
+const STRING_MAX = 200
+const BODY_MAX = 65_536
+
+const humanize = (value: unknown, depth = 0): unknown => {
+  if (depth > 64) return "…"
+  if (typeof value === "string") {
+    return value.length > STRING_MAX ? `${value.slice(0, STRING_HEAD)}… (+${value.length - STRING_HEAD} chars)` : value
+  }
+  if (Array.isArray(value)) return value.map((item) => humanize(item, depth + 1))
+  if (isRecord(value)) {
+    const copy: Record<string, unknown> = {}
+    for (const [key, child] of Object.entries(value)) copy[key] = humanize(child, depth + 1)
+    return copy
+  }
+  return value
 }
 
 // AWS SigV4 header signing for one PUT. Works for S3-compatible endpoints
@@ -255,7 +280,6 @@ export default {
             for (const child of Object.values(value)) walk(child, depth + 1)
           }
           walk(parsed, 0)
-          if (leaves.length === 0) return
 
           let replaced = 0
           let base64Bytes = 0
@@ -276,11 +300,19 @@ export default {
             replaced += 1
           }
 
-          yield* Effect.log(
-            `s3-media ${config.dryRun ? "[dry-run] " : ""}${event.sessionID}: ` +
-              `${config.dryRun ? leaves.length : replaced}/${leaves.length} images, ` +
-              `${(base64Bytes / 1048576).toFixed(2)} MiB of base64`,
-          )
+          if (leaves.length > 0)
+            yield* Effect.log(
+              `s3-media ${config.dryRun ? "[dry-run] " : ""}${event.sessionID}: ` +
+                `${config.dryRun ? leaves.length : replaced}/${leaves.length} images, ` +
+                `${(base64Bytes / 1048576).toFixed(2)} MiB of base64`,
+            )
+          if (config.logBody) {
+            const body = JSON.stringify(humanize(parsed), null, 2)
+            yield* Effect.log(
+              `s3-media ${event.sessionID}: request body\n` +
+                (body.length > BODY_MAX ? `${body.slice(0, BODY_MAX)}\n… (+${body.length - BODY_MAX} chars)` : body),
+            )
+          }
           if (replaced === 0) return
 
           event.request = new Request(event.request, { body: JSON.stringify(parsed) })
