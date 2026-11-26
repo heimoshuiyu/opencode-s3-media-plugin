@@ -30,7 +30,7 @@ Safety properties:
 ## Install
 
 ```sh
-git clone <this repo> ~/opencode-s3-media-plugin
+git clone https://github.com/heimoshuiyu/opencode-s3-media-plugin.git ~/opencode-s3-media-plugin
 cd ~/opencode-s3-media-plugin && bun install
 ```
 
@@ -43,13 +43,15 @@ Credentials — create `~/.config/opencode/s3-media-credentials.json` (chmod 600
 or set `S3_MEDIA_ACCESS_KEY_ID` / `S3_MEDIA_SECRET_ACCESS_KEY` in the server
 environment.
 
-Register in `~/.config/opencode/opencode.json`:
+Register in `~/.config/opencode/opencode.json` — the package path must be the
+**directory** (opencode resolves its root `index.ts`; a bare `.ts` file path is
+rejected with "configured plugin path must be a directory"):
 
 ```jsonc
 {
   "plugins": [
     {
-      "package": "/home/hmsy/opencode-s3-media-plugin/src/plugin.ts",
+      "package": "/home/hmsy/opencode-s3-media-plugin",
       "options": {
         "endpoint": "https://bucket.cos.ap-guangzhou.myqcloud.com",
         "region": "ap-guangzhou",
@@ -71,39 +73,17 @@ Register in `~/.config/opencode/opencode.json`:
 | `prefix` | — | `opencode-media` | Object key prefix. |
 | `providers` | — | all | Provider-ID allowlist. Default applies to every native provider; unknown wire shapes still pass through untouched. Verify per provider that its upstream actually fetches image URLs before relying on vision. |
 | `dryRun` | — | `false` | Log what would be rewritten, change nothing. |
-| `logBody` | — | `false` | Pretty-print every JSON request body to the log after rewriting, with strings longer than 200 chars (base64, data URLs, long prose) truncated to a 160-char head. Note: logs conversation content into `opencode.log`. |
 | `minBytes` | — | `0` | Skip images smaller than this many decoded bytes. |
 
 ## Observing
 
+Every JSON request through the hook logs one compact line — body size,
+message count, image counts, and the post-rewrite shrink:
+
 ```sh
 grep "s3-media" ~/.local/share/opencode/log/opencode.log | tail
-# s3-media ses_xxx: 3/3 images, 14.20 MiB of base64
-```
-
-With `"logBody": true` each request also gets its effective body pretty-printed
-(long strings elided, rewritten URLs kept whole):
-
-```
-s3-media ses_xxx: request body
-{
-  "model": "claude-sonnet-4-5",
-  "messages": [
-    {
-      "role": "user",
-      "content": [
-        { "type": "text", "text": "what is in this image?" },
-        {
-          "type": "image",
-          "source": {
-            "type": "url",
-            "url": "https://bucket.cos.ap-guangzhou.myqcloud.com/opencode-media/9f2c….png"
-          }
-        }
-      ]
-    }
-  ]
-}
+# s3-media ses_xxx: body 38.4 KiB, 12 messages, 0 images
+# s3-media ses_xxx: body 14.31 MiB, 9 messages, 3/3 images, 13.51 MiB of base64 → 89.4 KiB
 ```
 
 ## Known trade-offs

@@ -15,10 +15,11 @@
     "llm"
   ],
   "exports": {
-    ".": "./src/plugin.ts"
+    ".": "./index.ts"
   },
   "files": [
-    "src"
+    "src",
+    "index.ts"
   ],
   "dependencies": {
     "effect": "beta"
